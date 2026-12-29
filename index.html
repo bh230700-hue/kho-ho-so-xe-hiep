@@ -102,7 +102,7 @@ footer{border-top:1px solid var(--line);margin-top:30px}
   <p class="err" id="gErr" role="alert"></p>
  </form>
 </div>
-<nav><div class="wrap"><b>Kho Hồ Sơ Xe</b><a href="#loiich">Lợi ích</a><a href="#tinhnang">Tính năng</a><a href="#kho">Vào kho</a><a href="#faq">Hỏi đáp</a><button class="btn s" id="bReload">Tải lại</button><button class="btn s" id="bAcc">Tài khoản</button><button class="btn s" id="bOut">Đăng xuất</button></div></nav>
+<nav><div class="wrap"><b>Kho Hồ Sơ Xe</b><a href="#loiich">Lợi ích</a><a href="#tinhnang">Tính năng</a><a href="#kho">Vào kho</a><a href="#faq">Hỏi đáp</a><button class="btn s" id="bReload">Tải lại</button><span id="sync" role="status"></span><button class="btn s" id="bAcc">Tài khoản</button><button class="btn s" id="bOut">Đăng xuất</button></div></nav>
 <main class="wrap">
 
 <section class="hero">
@@ -239,7 +239,7 @@ const KEY='khoHoSoXe'; // dữ liệu cũ trong trình duyệt (để chuyển l
 // ▼▼▼ DÁN LINK WEB APP (kết thúc bằng /exec) VÀO GIỮA HAI DẤU NHÁY ▼▼▼
 const API_URL='https://script.google.com/macros/s/AKfycbzPSu9Z1kx7TeCSQ7C5tMxCZR6x-ow4MUZ6pm2Rs8tIo1ldpSiEMBW7FphD5nabyFApUw/exec';
 // ▲▲▲
-const TKEY='khoPhien';
+const TKEY='khoPhien',CKEY='khoBanTam',QKEY='khoChoGui';
 let data=[],busy=false,daHoiChuyen=false;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const vn=d=>d?d.split('-').reverse().join('/'):'';
@@ -247,40 +247,97 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const bien=r=>r.dau+'-'+(r.so.length===5?r.so.slice(0,3)+'.'+r.so.slice(3):r.so);
 const norm=s=>s.toUpperCase().replace(/[^0-9A-ZĐ]/g,'');
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3000)}
-async function api(action,body){
- if(busy)return toast('Đang xử lý, vui lòng đợi…'),false;
- busy=true;toast(action==='list'||action==='login'?'Đang tải…':'Đang xử lý…');
+const doc=(k,md)=>{try{return JSON.parse(localStorage.getItem(k))||md}catch(e){return md}};
+let ver='',hangDoi=doc(QKEY,[]),dangChay=false,canTai=false,hen;
+function luuTam(){
+ try{localStorage.setItem(QKEY,JSON.stringify(hangDoi));if(me)localStorage.setItem(CKEY,JSON.stringify({ver,data}))}catch(e){toast('Bộ nhớ trình duyệt đầy, đừng đóng trang khi đang lưu.')}
+ trangThai();
+}
+function trangThai(){$('#sync').textContent=hangDoi.length?'⏳ Còn '+hangDoi.length+' thay đổi chưa lưu':''}
+async function goi(action,body,token){
+ // không đặt header để tránh lỗi CORS với Apps Script
+ const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({...body,action,token:token||(me&&me.token)})});
+ return res.json();
+}
+function apDung(o){
+ if(o.action==='add')data=[o.xe,...data.filter(r=>r.id!==o.xe.id)];
+ if(o.action==='update')data=data.map(r=>r.id===o.xe.id?o.xe:r);
+ if(o.action==='delete')data=data.filter(r=>r.id!==o.id);
+ if(o.action==='import')data=[...o.ds.filter(x=>!data.some(r=>r.id===x.id)),...data];
+}
+function hoanTac(o){
+ if(o.action==='add')data=data.filter(r=>r.id!==o.xe.id);
+ if(o.action==='update'&&o.cu)data=data.map(r=>r.id===o.cu.id?o.cu:r);
+ if(o.action==='delete'&&o.cu)data.splice(o.viTri,0,o.cu);
+}
+function hetPhien(){enter(null);$('#gErr').textContent='Phiên đăng nhập đã hết. Hãy đăng nhập lại.'}
+// gửi lần lượt từng thay đổi, xong mới tải danh sách
+async function dongBo(){
+ if(dangChay)return;
+ dangChay=true;clearTimeout(hen);
  try{
-  // không đặt header để tránh lỗi CORS với Apps Script
-  const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({...body,action,token:me&&me.token})});
-  const j=await res.json();
-  if(!j.ok){
-   if(j.loi==='HET_PHIEN'){enter(null);j.loi='Phiên đăng nhập đã hết. Hãy đăng nhập lại.';$('#gErr').textContent=j.loi}
-   toast(j.loi);api.loi=j.loi;return false;
+  while(me&&(hangDoi.length||canTai)){
+   const o=hangDoi[0];
+   const j=await goi(o?o.action:'list',o?{xe:o.xe,id:o.id,ds:o.ds}:{ver});
+   if(!me)break;
+   if(j.loi==='HET_PHIEN'){hetPhien();break}
+   if(j.loi==='BAN'){hen=setTimeout(dongBo,3000);break}
+   if(!o){
+    canTai=false;
+    if(!j.ok){toast(j.loi);break}
+    if(!j.khongDoi){data=j.data;ver=j.ver;hangDoi.forEach(apDung);render()}
+    luuTam();chuyenCu();continue;
+   }
+   hangDoi.shift();
+   if(j.ok){
+    if(j.verTruoc===ver)ver=j.ver;
+    if(o.action==='import'){
+     canTai=true;
+     if(j.boQua)alert(j.boQua+' hồ sơ cũ không chuyển được. Dữ liệu cũ vẫn giữ trong trình duyệt.');
+     else try{localStorage.setItem(KEY+'_daChuyen',localStorage.getItem(KEY));localStorage.removeItem(KEY)}catch(e){}
+    }
+   }else{
+    hoanTac(o);ver='';canTai=true;render();
+    alert('Không lưu được '+(o.xe?bien(o.xe):'thay đổi')+': '+j.loi);
+   }
+   luuTam();
   }
-  if(j.data){data=j.data;render()}
-  toast('Xong');
-  return j;
- }catch(e){api.loi='Không kết nối được. Kiểm tra mạng và việc triển khai Apps Script.';toast(api.loi);return false}
- finally{busy=false}
+ }catch(e){toast('Mất kết nối. Web sẽ tự gửi lại.');hen=setTimeout(dongBo,10000)}
+ finally{dangChay=false}
 }
-async function taiLai(){
- const j=await api('list');
- if(!j||daHoiChuyen)return;
- let cu=[];try{cu=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
- cu=cu.filter(x=>!data.some(y=>y.id===x.id));
- if(!cu.length)return;
- daHoiChuyen=true;
- if(!confirm('Trình duyệt này còn '+cu.length+' hồ sơ chưa có trên Google Sheets. Chuyển lên ngay?'))return;
- const k=await api('import',{ds:cu});
- if(!k)return;
- if(k.boQua)return alert(k.boQua+' hồ sơ không chuyển được (trùng biển hoặc sai định dạng). Dữ liệu cũ vẫn được giữ trong trình duyệt.');
- try{localStorage.setItem(KEY+'_daChuyen',localStorage.getItem(KEY));localStorage.removeItem(KEY)}catch(e){}
+function taiLai(){canTai=true;dongBo()}
+let daHoi=false;
+function chuyenCu(){
+ if(daHoi)return;
+ const ds=doc(KEY,[]).filter(x=>!data.some(y=>y.id===x.id));
+ if(!ds.length)return;
+ daHoi=true;
+ if(!confirm('Trình duyệt này còn '+ds.length+' hồ sơ cũ. Chuyển lên Google Sheets?'))return;
+ const o={action:'import',ds};hangDoi.push(o);apDung(o);render();luuTam();
 }
+const trung=x=>!x.ra&&data.some(r=>r.id!==x.id&&!r.ra&&r.loai===x.loai&&r.dau===x.dau&&r.so===x.so);
+async function api(action,body){
+ if(['add','update','delete'].includes(action)){
+  if(body.xe&&trung(body.xe)){api.loi='Biển này đang có trong kho.';toast(api.loi);return false}
+  const id=body.xe?body.xe.id:body.id,viTri=data.findIndex(r=>r.id===id);
+  const o={action,...body,cu:data[viTri],viTri};
+  hangDoi.push(o);apDung(o);render();luuTam();dongBo();
+  return true;
+ }
+ toast('Đang xử lý…');
+ try{
+  const j=await goi(action,body);
+  if(j.ok){toast('Xong');return j}
+  if(j.loi==='HET_PHIEN'){hetPhien();return false}
+  api.loi=j.loi==='BAN'?'Máy chủ đang bận, thử lại.':j.loi;
+ }catch(e){api.loi='Không kết nối được. Kiểm tra mạng và việc triển khai Apps Script.'}
+ toast(api.loi);return false;
+}
+setInterval(()=>{if(me&&!document.hidden)taiLai()},120000);
 function table(list){
  if(!list.length)return '<p>Không có hồ sơ phù hợp. Thêm hồ sơ mới hoặc đổi từ khóa.</p>';
- return '<table><tr><th>Biển số</th><th>Loại</th><th>Đầu biển</th><th>3 số đầu</th><th>2 số cuối</th><th>Vào kho</th><th>Rút ra</th><th>Ghi chú</th><th></th></tr>'+list.map(r=>
- `<tr><td><span class="tag">${esc(bien(r))}</span></td><td>${esc(r.loai)}</td><td>${esc(r.dau)}</td><td>${esc(r.so.slice(0,3))}</td><td>${esc(r.so.slice(-2))}</td><td>${esc(vn(r.vao))}</td><td class="${r.ra?'out':'in'}">${r.ra?esc(vn(r.ra)):'Trong kho'}</td><td>${esc(r.note)}${r.lydo?' (Rút: '+esc(r.lydo)+')':''}</td><td>${r.ra?'':`<button class="btn s" data-take="${esc(r.id)}">Rút</button> `}<button class="btn s" data-edit="${esc(r.id)}">Sửa</button> <button class="btn s" data-del="${esc(r.id)}">Xóa</button></td></tr>`).join('')+'</table>';
+ return '<table><tr><th>Biển số</th><th>Loại</th><th>Đầu biển</th><th>3 số đầu</th><th>2 số cuối</th><th>Vào kho</th><th>Rút ra</th><th>Ghi chú</th><th></th></tr>'+list.slice(0,100).map(r=>
+ `<tr><td><span class="tag">${esc(bien(r))}</span></td><td>${esc(r.loai)}</td><td>${esc(r.dau)}</td><td>${esc(r.so.slice(0,3))}</td><td>${esc(r.so.slice(-2))}</td><td>${esc(vn(r.vao))}</td><td class="${r.ra?'out':'in'}">${r.ra?esc(vn(r.ra)):'Trong kho'}</td><td>${esc(r.note)}${r.lydo?' (Rút: '+esc(r.lydo)+')':''}</td><td>${r.ra?'':`<button class="btn s" data-take="${esc(r.id)}">Rút</button> `}<button class="btn s" data-edit="${esc(r.id)}">Sửa</button> <button class="btn s" data-del="${esc(r.id)}">Xóa</button></td></tr>`).join('')+'</table>'+(list.length>100?'<p>Đang hiện 100 / '+list.length+' hồ sơ. Gõ biển số hoặc chọn bộ lọc để thu hẹp.</p>':'');
 }
 const keys={loai:r=>r.loai,tt:r=>r.ra?'Đã rút':'Trong kho',dau:r=>r.dau,s3:r=>r.so.slice(0,3),s2:r=>r.so.slice(-2),vao:r=>r.vao,ra:r=>r.ra||'-',note:r=>r.note.trim()||'-'};
 const pick={};
@@ -378,8 +435,10 @@ function enter(u){
  me=u;document.body.classList.toggle('ok',!!u);
  $('#bAcc').hidden=!u||!u.admin;
  try{u?sessionStorage.setItem(TKEY,JSON.stringify(u)):sessionStorage.removeItem(TKEY)}catch(e){}
- if(u)taiLai();
- else{data=[];render();$$('dialog').forEach(d=>d.close())}
+ if(u){
+  const c=doc(CKEY,{});data=c.data||[];ver=c.ver||'';
+  hangDoi.forEach(apDung);render();trangThai();taiLai();
+ }else{data=[];render();$$('dialog').forEach(d=>d.close())}
 }
 $('#fLogin').onsubmit=async e=>{
  e.preventDefault();
@@ -401,7 +460,12 @@ async function taiKhoan(action,body,msg){
 }
 $('#bAcc').onclick=()=>{$('#aList').innerHTML='';$('#dAcc').showModal();taiKhoan('users',{},'')};
 $('#bClose').onclick=()=>$('#dAcc').close();
-$('#bOut').onclick=async()=>{await api('logout');enter(null)};
+$('#bOut').onclick=async()=>{
+ if(hangDoi.length&&!confirm('Còn '+hangDoi.length+' thay đổi chưa gửi lên Sheet. Vẫn đăng xuất?'))return;
+ const t=me.token;
+ try{localStorage.removeItem(CKEY)}catch(e){}
+ enter(null);goi('logout',{},t).catch(()=>{});
+};
 $('#fAcc').onsubmit=async e=>{
  e.preventDefault();
  const f=e.target;
