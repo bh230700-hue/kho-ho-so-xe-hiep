@@ -102,7 +102,7 @@ footer{border-top:1px solid var(--line);margin-top:30px}
   <p class="err" id="gErr" role="alert"></p>
  </form>
 </div>
-<nav><div class="wrap"><b>Kho Hồ Sơ Xe</b><a href="#loiich">Lợi ích</a><a href="#tinhnang">Tính năng</a><a href="#kho">Vào kho</a><a href="#faq">Hỏi đáp</a><button class="btn s" id="bAcc">Tài khoản</button><button class="btn s" id="bOut">Đăng xuất</button></div></nav>
+<nav><div class="wrap"><b>Kho Hồ Sơ Xe</b><a href="#loiich">Lợi ích</a><a href="#tinhnang">Tính năng</a><a href="#kho">Vào kho</a><a href="#faq">Hỏi đáp</a><button class="btn s" id="bReload">Tải lại</button><button class="btn s" id="bAcc">Tài khoản</button><button class="btn s" id="bOut">Đăng xuất</button></div></nav>
 <main class="wrap">
 
 <section class="hero">
@@ -188,8 +188,8 @@ footer{border-top:1px solid var(--line);margin-top:30px}
 
 <section id="faq">
  <h2>Câu hỏi thường gặp</h2>
- <details class="glass"><summary>Dữ liệu được lưu ở đâu?</summary><p>Trong trình duyệt trên máy này. Xóa dữ liệu duyệt web hoặc đổi máy sẽ không còn hồ sơ, vì vậy hãy xuất Excel thường xuyên để sao lưu.</p></details>
- <details class="glass"><summary>Nhiều người dùng chung được không?</summary><p>Nhiều người có thể đăng nhập bằng tài khoản riêng trên cùng một máy. Dùng chung nhiều máy cần thêm máy chủ và cơ sở dữ liệu.</p></details>
+ <details class="glass"><summary>Dữ liệu được lưu ở đâu?</summary><p>Hồ sơ được lưu trên Google Sheets của đơn vị. Cần có mạng để xem và cập nhật.</p></details>
+ <details class="glass"><summary>Nhiều người dùng chung được không?</summary><p>Nhiều máy dùng chung được dữ liệu hồ sơ qua Google Sheets, đăng nhập bằng tài khoản do quản trị viên cấp. Bấm Tải lại để xem thay đổi mới.</p></details>
  <details class="glass"><summary>File Excel gồm những gì?</summary><p>Đúng danh sách đang lọc: loại xe, biển số, đầu biển, 3 số đầu, 2 số cuối, ngày vào, ngày rút, ghi chú và lý do rút.</p></details>
 </section>
 </main>
@@ -202,6 +202,22 @@ footer{border-top:1px solid var(--line);margin-top:30px}
   <label class="full">Lý do / người rút<input id="dNote"></label>
   <button class="btn p" value="ok">Rút hồ sơ</button>
   <button class="btn" value="no" formnovalidate>Hủy</button>
+ </form>
+</dialog>
+<dialog id="dEdit">
+ <form class="form" id="fEdit">
+  <h3 class="full">Sửa hồ sơ</h3>
+  <input type="hidden" name="id">
+  <label>Loại xe<select name="loai"><option>Ô tô</option><option>Xe máy</option></select></label>
+  <label>Đầu biển<input name="dau" required maxlength="4" pattern="\d{2}[A-Za-zĐđ]{1,2}\d?"></label>
+  <label class="full">Dãy số (4–5 số)<input name="so" required inputmode="numeric" pattern="\d{4,5}|\d{3}\.\d{2}" maxlength="6"></label>
+  <label>Ngày vào kho<input type="date" name="vao" required></label>
+  <label>Ngày rút ra (trống = trong kho)<input type="date" name="ra"></label>
+  <label class="full">Ghi chú<textarea name="note" rows="2"></textarea></label>
+  <label class="full">Lý do / người rút<input name="lydo"></label>
+  <button class="btn p">Lưu thay đổi</button>
+  <button type="button" class="btn" id="eClose">Hủy</button>
+  <p class="full err" id="eMsg" role="status"></p>
  </form>
 </dialog>
 <dialog id="dAcc">
@@ -219,21 +235,52 @@ footer{border-top:1px solid var(--line);margin-top:30px}
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
-const KEY='khoHoSoXe';
-let data=[];
-try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const KEY='khoHoSoXe'; // dữ liệu cũ trong trình duyệt (để chuyển lên Sheet)
+// ▼▼▼ DÁN LINK WEB APP (kết thúc bằng /exec) VÀO GIỮA HAI DẤU NHÁY ▼▼▼
+const API_URL='https://script.google.com/macros/s/AKfycbzPSu9Z1kx7TeCSQ7C5tMxCZR6x-ow4MUZ6pm2Rs8tIo1ldpSiEMBW7FphD5nabyFApUw/exec';
+// ▲▲▲
+const TKEY='khoPhien';
+let data=[],busy=false,daHoiChuyen=false;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const vn=d=>d?d.split('-').reverse().join('/'):'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const bien=r=>r.dau+'-'+(r.so.length===5?r.so.slice(0,3)+'.'+r.so.slice(3):r.so);
 const norm=s=>s.toUpperCase().replace(/[^0-9A-ZĐ]/g,'');
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3000)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast('Không lưu được. Hãy xuất Excel trước khi đóng trang.')}render()}
-
+async function api(action,body){
+ if(busy)return toast('Đang xử lý, vui lòng đợi…'),false;
+ busy=true;toast(action==='list'||action==='login'?'Đang tải…':'Đang xử lý…');
+ try{
+  // không đặt header để tránh lỗi CORS với Apps Script
+  const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({...body,action,token:me&&me.token})});
+  const j=await res.json();
+  if(!j.ok){
+   if(j.loi==='HET_PHIEN'){enter(null);j.loi='Phiên đăng nhập đã hết. Hãy đăng nhập lại.';$('#gErr').textContent=j.loi}
+   toast(j.loi);api.loi=j.loi;return false;
+  }
+  if(j.data){data=j.data;render()}
+  toast('Xong');
+  return j;
+ }catch(e){api.loi='Không kết nối được. Kiểm tra mạng và việc triển khai Apps Script.';toast(api.loi);return false}
+ finally{busy=false}
+}
+async function taiLai(){
+ const j=await api('list');
+ if(!j||daHoiChuyen)return;
+ let cu=[];try{cu=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+ cu=cu.filter(x=>!data.some(y=>y.id===x.id));
+ if(!cu.length)return;
+ daHoiChuyen=true;
+ if(!confirm('Trình duyệt này còn '+cu.length+' hồ sơ chưa có trên Google Sheets. Chuyển lên ngay?'))return;
+ const k=await api('import',{ds:cu});
+ if(!k)return;
+ if(k.boQua)return alert(k.boQua+' hồ sơ không chuyển được (trùng biển hoặc sai định dạng). Dữ liệu cũ vẫn được giữ trong trình duyệt.');
+ try{localStorage.setItem(KEY+'_daChuyen',localStorage.getItem(KEY));localStorage.removeItem(KEY)}catch(e){}
+}
 function table(list){
  if(!list.length)return '<p>Không có hồ sơ phù hợp. Thêm hồ sơ mới hoặc đổi từ khóa.</p>';
  return '<table><tr><th>Biển số</th><th>Loại</th><th>Đầu biển</th><th>3 số đầu</th><th>2 số cuối</th><th>Vào kho</th><th>Rút ra</th><th>Ghi chú</th><th></th></tr>'+list.map(r=>
- `<tr><td><span class="tag">${esc(bien(r))}</span></td><td>${r.loai}</td><td>${esc(r.dau)}</td><td>${r.so.slice(0,3)}</td><td>${r.so.slice(-2)}</td><td>${vn(r.vao)}</td><td class="${r.ra?'out':'in'}">${r.ra?vn(r.ra):'Trong kho'}</td><td>${esc(r.note)}${r.lydo?' (Rút: '+esc(r.lydo)+')':''}</td><td>${r.ra?'':`<button class="btn s" data-take="${r.id}">Rút</button> `}<button class="btn s" data-del="${r.id}">Xóa</button></td></tr>`).join('')+'</table>';
+ `<tr><td><span class="tag">${esc(bien(r))}</span></td><td>${esc(r.loai)}</td><td>${esc(r.dau)}</td><td>${esc(r.so.slice(0,3))}</td><td>${esc(r.so.slice(-2))}</td><td>${esc(vn(r.vao))}</td><td class="${r.ra?'out':'in'}">${r.ra?esc(vn(r.ra)):'Trong kho'}</td><td>${esc(r.note)}${r.lydo?' (Rút: '+esc(r.lydo)+')':''}</td><td>${r.ra?'':`<button class="btn s" data-take="${esc(r.id)}">Rút</button> `}<button class="btn s" data-edit="${esc(r.id)}">Sửa</button> <button class="btn s" data-del="${esc(r.id)}">Xóa</button></td></tr>`).join('')+'</table>';
 }
 const keys={loai:r=>r.loai,tt:r=>r.ra?'Đã rút':'Trong kho',dau:r=>r.dau,s3:r=>r.so.slice(0,3),s2:r=>r.so.slice(-2),vao:r=>r.vao,ra:r=>r.ra||'-',note:r=>r.note.trim()||'-'};
 const pick={};
@@ -266,17 +313,16 @@ function tab(id){
  $$('.panel').forEach(p=>p.classList.toggle('on',p.id===id));
 }
 
-$('#fAdd').onsubmit=e=>{
+$('#fAdd').onsubmit=async e=>{
  e.preventDefault();
- const f=Object.fromEntries(new FormData(e.target));
+ const form=e.target,f=Object.fromEntries(new FormData(form));
  f.dau=norm(f.dau);f.so=f.so.replace('.','');
- if(data.some(r=>!r.ra&&r.loai===f.loai&&r.dau===f.dau&&r.so===f.so))return toast('Biển này đang có trong kho.');
- data.unshift({...f,id:Date.now().toString(36),ra:'',lydo:''});
- e.target.reset();e.target.vao.value=today();save();toast('Đã thêm vào kho: '+bien(f));
+ const xe={...f,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ra:'',lydo:''};
+ if(await api('add',{xe})){form.reset();form.vao.value=today();toast('Đã thêm vào kho: '+bien(f))}
 };
 let takeId;
 document.addEventListener('click',e=>{
- const d=e.target.closest('[data-tab],[data-go],[data-take],[data-del]');if(!d)return;
+ const d=e.target.closest('[data-tab],[data-go],[data-take],[data-edit],[data-del]');if(!d)return;
  const s=d.dataset;
  if(s.tab||s.go)tab(s.tab||s.go);
   if(s.take){
@@ -284,15 +330,33 @@ document.addEventListener('click',e=>{
   $('#dTitle').textContent='Rút hồ sơ '+bien(r);$('#dDate').min=r.vao;$('#dDate').value=today()<r.vao?r.vao:today();$('#dNote').value='';
   $('#dlg').returnValue='';$('#dlg').showModal();
  }
+ if(s.edit){
+  const r=data.find(x=>x.id===s.edit),f=$('#fEdit');
+  ['id','loai','dau','so','vao','ra','note','lydo'].forEach(k=>f.elements[k].value=r[k]);
+  $('#eMsg').textContent='';$('#dEdit').showModal();
+ }
  if(s.del){
-  if(d.dataset.sure){data=data.filter(x=>x.id!==s.del);save();toast('Đã xóa hồ sơ')}
+  if(d.dataset.sure){api('delete',{id:s.del})}
   else{d.dataset.sure=1;d.textContent='Bấm lần nữa để xóa'}
  }
 });
-$('#dlg').onclose=()=>{
+$('#dlg').onclose=async()=>{
  if($('#dlg').returnValue!=='ok')return;
- const r=data.find(x=>x.id===takeId);r.ra=$('#dDate').value;r.lydo=$('#dNote').value;save();toast('Đã rút hồ sơ '+bien(r));
+ const r=data.find(x=>x.id===takeId);if(!r)return;
+ const xe={...r,ra:$('#dDate').value,lydo:$('#dNote').value};
+ if(await api('update',{xe}))toast('Đã rút hồ sơ '+bien(xe));
 };
+$('#fEdit').onsubmit=async e=>{
+ e.preventDefault();
+ const xe=Object.fromEntries(new FormData(e.target));
+ xe.dau=norm(xe.dau);xe.so=xe.so.replace('.','');
+ if(xe.ra&&xe.ra<xe.vao){$('#eMsg').textContent='Ngày rút không được trước ngày vào kho.';return}
+ $('#eMsg').textContent='Đang lưu…';
+ if(await api('update',{xe})){$('#dEdit').close();toast('Đã sửa hồ sơ '+bien(xe))}
+ else $('#eMsg').textContent=$('#toast').textContent;
+};
+$('#eClose').onclick=()=>$('#dEdit').close();
+$('#bReload').onclick=taiLai;
 $('#qTake').oninput=render;
 $('#q').oninput=render;
 $('#picks').onchange=e=>{pick[e.target.dataset.k]=e.target.value;render()};
@@ -309,53 +373,46 @@ $('#excel').onclick=()=>{
 $('#fAdd').vao.value=today();
 render();
 
-const UKEY='khoTaiKhoan';
-let users=[],me=null;
-try{users=JSON.parse(localStorage.getItem(UKEY))||[]}catch(e){}
-users=users.filter(u=>u.name!=='hiep_habang');
-users.unshift({name:'hiep_habang',h:'3a4e13ae4a8a860d76c016bb89f74ffb8e4104abec86e22a979707c97d1b6573',admin:true});
-const saveUsers=()=>{try{localStorage.setItem(UKEY,JSON.stringify(users))}catch(e){toast('Không lưu được tài khoản.')}};
-async function hash(u,p){
- const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u+':'+p));
- return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-}
+let me=null;
 function enter(u){
  me=u;document.body.classList.toggle('ok',!!u);
  $('#bAcc').hidden=!u||!u.admin;
- try{u?sessionStorage.setItem('khoUser',u.name):sessionStorage.removeItem('khoUser')}catch(e){}
- const first=!users.length;
- $('#gTitle').textContent=first?'Tạo tài khoản quản trị':'Đăng nhập';
- $('#gHint').textContent=first?'Lần đầu sử dụng. Hãy ghi nhớ mật khẩu này.':'Chỉ tài khoản được quản trị cấp mới vào được.';
- $('#gBtn').textContent=first?'Tạo tài khoản':'Đăng nhập';
+ try{u?sessionStorage.setItem(TKEY,JSON.stringify(u)):sessionStorage.removeItem(TKEY)}catch(e){}
+ if(u)taiLai();
+ else{data=[];render();$$('dialog').forEach(d=>d.close())}
 }
 $('#fLogin').onsubmit=async e=>{
  e.preventDefault();
- const f=e.target,name=f.u.value.trim().toLowerCase(),h=await hash(name,f.p.value);
- let u=users.find(x=>x.name===name&&x.h===h);
- if(!users.length){u={name,h,admin:true};users.push(u);saveUsers()}
- if(!u){$('#gErr').textContent='Sai tên đăng nhập hoặc mật khẩu.';return}
- $('#gErr').textContent='';f.reset();enter(u);
+ const f=e.target;
+ $('#gErr').textContent='';
+ const j=await api('login',{u:f.u.value,p:f.p.value});
+ if(!j){$('#gErr').textContent=api.loi||'';return}
+ f.reset();enter({token:j.token,name:j.name,admin:j.admin});
 };
-function listUsers(){
- $('#aList').innerHTML=users.map(u=>`<p>${esc(u.name)} ${u.admin?'(quản trị)':`<button type="button" class="btn s" data-u="${esc(u.name)}">Thu hồi</button>`}</p>`).join('');
+function listUsers(ds){
+ $('#aList').innerHTML=ds.map((u,i)=>`<p>${esc(u)} ${i?`<button type="button" class="btn s" data-u="${esc(u)}">Thu hồi</button>`:'(quản trị)'}</p>`).join('');
 }
-$('#bAcc').onclick=()=>{$('#aMsg').textContent='';listUsers();$('#dAcc').showModal()};
+async function taiKhoan(action,body,msg){
+ $('#aMsg').textContent='Đang xử lý…';
+ const j=await api(action,body);
+ if(j)listUsers(j.users);
+ $('#aMsg').textContent=j?msg:api.loi;
+ return j;
+}
+$('#bAcc').onclick=()=>{$('#aList').innerHTML='';$('#dAcc').showModal();taiKhoan('users',{},'')};
 $('#bClose').onclick=()=>$('#dAcc').close();
-$('#bOut').onclick=()=>enter(null);
+$('#bOut').onclick=async()=>{await api('logout');enter(null)};
 $('#fAcc').onsubmit=async e=>{
  e.preventDefault();
- if(!me||!me.admin)return;
- const f=e.target,name=f.u.value.trim().toLowerCase();
- const h=await hash(name,f.p.value);
- if(!name||users.some(x=>x.name===name)){$('#aMsg').textContent='Tên này trống hoặc đã có.';return}
- users.push({name,h,admin:false});saveUsers();f.reset();listUsers();$('#aMsg').textContent='Đã cấp tài khoản '+name;
+ const f=e.target;
+ if(await taiKhoan('addUser',{u:f.u.value,p:f.p.value},'Đã cấp tài khoản.'))f.reset();
 };
 $('#aList').onclick=e=>{
- const n=e.target.dataset.u;if(!n)return;
- users=users.filter(x=>x.name!==n);saveUsers();listUsers();$('#aMsg').textContent='Đã thu hồi '+n;
+ const u=e.target.dataset.u;
+ if(u)taiKhoan('delUser',{u},'Đã thu hồi '+u);
 };
-let last=null;try{last=sessionStorage.getItem('khoUser')}catch(e){}
-enter(users.find(u=>u.name===last)||null);
+let last=null;try{last=JSON.parse(sessionStorage.getItem(TKEY))}catch(e){}
+enter(last);
 </script>
 <script>
 document.addEventListener('pointermove',e=>{
