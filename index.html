@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kho Hồ Sơ Xe</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#081a33;--ink:#eef5ff;--mute:#a9bdd9;--sky:#5cc8ff;--plate:#ffd43b;--glass:rgba(255,255,255,.07);--line:rgba(255,255,255,.17)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(600px at 85% 10%,#1d63c4aa,transparent),radial-gradient(500px at 5% 60%,#0f8b8d77,transparent)}
+.wrap{max-width:1100px;margin:auto;padding:0 18px}
+nav{position:sticky;top:0;z-index:5;backdrop-filter:blur(16px);background:#081a33bb;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;align-items:center;min-height:62px;flex-wrap:wrap}
+nav b{margin-right:auto}nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--ink)}
+section{padding:64px 0;scroll-margin-top:60px}
+h1{font-size:clamp(2.1rem,5.5vw,3.8rem);line-height:1.15;font-weight:800}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);margin-bottom:22px}
+.glass{position:relative;overflow:hidden;background:var(--glass);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px);padding:22px}
+.shine:after{content:"";position:absolute;top:-50%;bottom:-50%;width:35%;left:-60%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,#ffffff30,transparent);pointer-events:none;animation:sweep 6s ease-in-out infinite}
+.shine:hover:after{animation-duration:1.8s}
+@keyframes sweep{0%,55%{left:-60%}100%{left:140%}}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
+.hero p{color:var(--mute);margin:18px 0 26px;max-width:52ch}
+.plate{background:#fff;color:#111;border:5px solid #111;border-radius:12px;text-align:center;font-weight:800;font-size:clamp(2rem,5vw,3.2rem);padding:12px;margin:12px 0;position:relative;overflow:hidden}
+.plate.y{background:var(--plate)}
+.stats{display:flex;justify-content:space-between;color:var(--mute)}.stats strong{display:block;font-size:1.8rem;color:var(--ink)}
+.btn{font:inherit;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:10px 18px;cursor:pointer;background:var(--glass);color:var(--ink);text-decoration:none;display:inline-block;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}.btn.p{background:var(--sky);color:#04203a;border-color:var(--sky)}
+.btn.s{padding:4px 10px;font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.grid p{color:var(--mute)}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.tabs .on{background:var(--plate);color:#111;border-color:var(--plate)}
+.panel{display:none}.panel.on{display:block}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+label{font-size:.85rem;color:var(--mute);display:block}
+input,select,textarea{font:inherit;width:100%;margin-top:4px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#06142a;color:var(--ink)}
+:focus-visible{outline:2px solid var(--plate);outline-offset:2px}
+.full{grid-column:1/-1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.table{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+.tag{background:#fff;color:#111;border-radius:5px;padding:2px 8px;font-weight:800}
+.out{color:#ffb4a2}.in{color:#7ef0b8}
+details{margin-bottom:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--mute);margin-top:8px}
+.cta{text-align:center}.cta p{margin-bottom:18px;color:var(--mute)}
+footer{text-align:center;color:var(--mute);padding:26px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#06142a;padding:10px 18px;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:.3s;z-index:9}
+#toast.on{opacity:1}
+dialog{margin:auto;border:1px solid var(--line);border-radius:16px;background:#0d2548;color:var(--ink);padding:22px;width:min(420px,92vw)}
+dialog::backdrop{background:#000a}
+@media(max-width:760px){.hero{grid-template-columns:1fr}section{padding:44px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+#gate{min-height:100vh;display:grid;place-items:center;padding:18px}
+#gate form{width:min(380px,100%);display:grid;gap:12px}
+body:not(.ok)>nav,body:not(.ok)>main,body:not(.ok)>footer{display:none}
+body.ok #gate{display:none}
+.err{color:#ffb4a2}
+
+/* giao diện nâng cấp */
+body:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(#000,transparent 80%);-webkit-mask-image:linear-gradient(#000,transparent 80%)}
+nav b{font-size:1.15rem;font-weight:800}nav b:before{content:"🗂️ "}
+nav a{padding:6px 2px;border-bottom:2px solid transparent;transition:.2s}nav a:hover{border-color:var(--plate)}
+h1{letter-spacing:-.02em;text-wrap:balance}
+#loiich h2,#tinhnang h2,#faq h2{text-align:center}
+.hero{min-height:78vh}
+.hero>.glass{padding:30px;box-shadow:0 30px 80px #0008,0 0 0 1px #5cc8ff33}
+.plate{box-shadow:0 10px 25px #0006;letter-spacing:.04em}
+.plate:before,.plate:after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#8a93a0;left:12px}
+.plate.shine:after{width:35%;height:auto;margin:0;border-radius:0;top:-50%;left:-60%;background:linear-gradient(90deg,transparent,#5cc8ff55,transparent)}
+.stats{margin-top:18px;gap:10px}.stats span{flex:1;text-align:center;background:#06142a99;border-radius:12px;padding:10px 4px}
+.glass{box-shadow:0 14px 40px #0004,inset 0 1px #ffffff22;background:linear-gradient(145deg,#ffffff17,#ffffff08)}
+.glass:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(260px at var(--x,-300px) var(--y,-300px),#5cc8ff2b,transparent)}
+.ico{display:grid;place-items:center;width:54px;height:54px;font-size:1.7rem;border-radius:14px;background:linear-gradient(135deg,#5cc8ff55,#ffd43b33);border:1px solid var(--line);margin-bottom:14px}
+.grid .glass{padding:26px}
+.btn{border-radius:12px}.btn.p{background:linear-gradient(135deg,#7ee0ff,#3da5ff);box-shadow:0 8px 22px #3da5ff55}
+.tabs{justify-content:center;background:#06142acc;border:1px solid var(--line);border-radius:16px;padding:6px;width:fit-content;max-width:100%;margin-inline:auto}
+#kho h2{text-align:center}
+input,select,textarea{padding:11px 12px;border-radius:11px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--sky);box-shadow:0 0 0 3px #5cc8ff33}
+.table{border:1px solid var(--line);border-radius:12px}
+th{background:#06142acc;color:var(--mute)}tbody tr:hover{background:#5cc8ff18}.table>p{padding:18px;text-align:center}
+td.in,td.out{font-weight:700}
+.cta{padding:44px 22px;background:linear-gradient(120deg,#1d63c488,#0f8b8d88)}
+details{transition:border-color .2s}details[open]{border-color:var(--sky)}
+footer{border-top:1px solid var(--line);margin-top:30px}
+#gate form{padding:32px;box-shadow:0 30px 80px #0009}#gate h2{text-align:center;margin:0}#gate h2:before{content:"🔐";display:block;font-size:2.6rem}
+@media(max-width:760px){.hero{min-height:0}nav .wrap{gap:12px;padding-block:8px;font-size:.9rem}nav b{width:100%}}
+</style>
+</head>
+<body>
+<div id="gate">
+ <form class="glass shine" id="fLogin">
+  <h2 id="gTitle">Đăng nhập</h2><p id="gHint"></p>
+  <label>Tên đăng nhập<input name="u" required autocomplete="username"></label>
+  <label>Mật khẩu<input name="p" type="password" required minlength="6" autocomplete="current-password"></label>
+  <button class="btn p" id="gBtn">Đăng nhập</button>
+  <p class="err" id="gErr" role="alert"></p>
+ </form>
+</div>
+<nav><div class="wrap"><b>Kho Hồ Sơ Xe</b><a href="#loiich">Lợi ích</a><a href="#tinhnang">Tính năng</a><a href="#kho">Vào kho</a><a href="#faq">Hỏi đáp</a><button class="btn s" id="bAcc">Tài khoản</button><button class="btn s" id="bOut">Đăng xuất</button></div></nav>
+<main class="wrap">
+
+<section class="hero">
+ <div>
+  <h1>Tìm hồ sơ xe trong vài giây</h1>
+  <p>Quản lý hồ sơ ô tô, xe máy: nhập kho, rút hồ sơ, tra cứu theo biển số và xuất ra Excel.</p>
+  <a class="btn p" href="#kho" data-go="add">Thêm hồ sơ vào kho</a>
+  <a class="btn" href="#kho" data-go="find">Tìm hồ sơ xe</a>
+ </div>
+ <div class="glass shine">
+  <div class="plate shine">19A-123.45</div>
+  <div class="plate y shine">19C-678.90</div>
+  <div class="stats"><span><strong id="sIn">0</strong>trong kho</span><span><strong id="sOut">0</strong>đã rút</span><span><strong id="sAll">0</strong>tổng hồ sơ</span></div>
+ </div>
+</section>
+
+<section id="loiich">
+ <h2>Lợi ích</h2>
+ <div class="grid">
+  <div class="glass shine"><span class="ico" aria-hidden="true">🔎</span><h3>Tra cứu nhanh</h3><p>Chọn đầu biển, 3 số đầu, 2 số cuối, ngày và ghi chú ngay từ danh sách.</p></div>
+  <div class="glass shine"><span class="ico" aria-hidden="true">📍</span><h3>Biết hồ sơ đang ở đâu</h3><p>Mỗi hồ sơ ghi rõ ngày vào kho, ngày rút ra và ghi chú.</p></div>
+  <div class="glass shine"><span class="ico" aria-hidden="true">📊</span><h3>Báo cáo gọn</h3><p>Kết quả đang lọc được xuất thành file Excel để in hoặc gửi.</p></div>
+ </div>
+</section>
+
+<section id="tinhnang">
+ <h2>Tính năng</h2>
+ <div class="grid">
+  <div class="glass shine"><span class="ico" aria-hidden="true">📥</span><h3>Thêm vào kho</h3><p>Lưu hồ sơ ô tô, xe máy và chặn trùng biển đang có trong kho.</p></div>
+  <div class="glass shine"><span class="ico" aria-hidden="true">📤</span><h3>Rút khỏi kho</h3><p>Ghi ngày rút và lý do, lịch sử hồ sơ vẫn được giữ lại.</p></div>
+  <div class="glass shine"><span class="ico" aria-hidden="true">🏷️</span><h3>Phân loại biển số</h3><p>Đếm hồ sơ theo đầu biển và 3 số đầu, chọn để lọc ngay.</p></div>
+ </div>
+</section>
+
+<section id="kho">
+ <h2>Kho hồ sơ</h2>
+ <div class="tabs">
+  <button class="btn on" data-tab="add">Thêm hồ sơ</button>
+  <button class="btn" data-tab="take">Rút hồ sơ</button>
+  <button class="btn" data-tab="find">Tìm kiếm</button>
+ </div>
+
+ <div class="glass panel on" id="add">
+  <form class="form" id="fAdd">
+   <label>Loại xe<select name="loai"><option>Ô tô</option><option>Xe máy</option></select></label>
+   <label>Đầu biển<input name="dau" placeholder="19A hoặc 19B1" required maxlength="4" pattern="\d{2}[A-Za-zĐđ]{1,2}\d?"></label>
+   <label>Dãy số (4–5 số)<input name="so" placeholder="12345" required inputmode="numeric" pattern="\d{4,5}|\d{3}\.\d{2}" maxlength="6"></label>
+   <label>Ngày thêm vào kho<input type="date" name="vao" required></label>
+   <label class="full">Ghi chú<textarea name="note" rows="2"></textarea></label>
+   <button class="btn p">Thêm vào kho</button>
+  </form>
+ </div>
+
+ <div class="glass panel" id="take">
+  <label>Gõ biển số cần rút<input id="qTake" placeholder="Ví dụ: 19A 12345 hoặc 45"></label>
+  <div class="table" id="tTake"></div>
+ </div>
+
+ <div class="glass panel" id="find">
+  <label>Tìm hồ sơ<input id="q" placeholder="Gõ biển số, ghi chú hoặc ngày (29/12/2026)"></label>
+  <div class="form" id="picks" style="margin:14px 0">
+   <label>Loại xe<select id="x_loai" data-k="loai"></select></label>
+   <label>Tình trạng<select id="x_tt" data-k="tt"></select></label>
+   <label>Đầu biển<select id="x_dau" data-k="dau"></select></label>
+   <label>3 số đầu<select id="x_s3" data-k="s3"></select></label>
+   <label>2 số cuối<select id="x_s2" data-k="s2"></select></label>
+   <label>Ngày thêm vào kho<select id="x_vao" data-k="vao"></select></label>
+   <label>Ngày rút ra<select id="x_ra" data-k="ra"></select></label>
+   <label>Ghi chú<select id="x_note" data-k="note"></select></label>
+   <button class="btn" id="clear">Bỏ chọn tất cả</button>
+   <button class="btn p" id="excel">Xuất file Excel</button>
+  </div>
+  <b id="count"></b>
+  <div class="table" id="tFind"></div>
+ </div>
+</section>
+
+<section class="glass shine cta">
+ <h2>Bắt đầu với hồ sơ đầu tiên</h2>
+ <p>Nhập biển số, chọn ngày và lưu vào kho.</p>
+ <a class="btn p" href="#kho" data-go="add">Thêm hồ sơ</a>
+</section>
+
+<section id="faq">
+ <h2>Câu hỏi thường gặp</h2>
+ <details class="glass"><summary>Dữ liệu được lưu ở đâu?</summary><p>Trong trình duyệt trên máy này. Xóa dữ liệu duyệt web hoặc đổi máy sẽ không còn hồ sơ, vì vậy hãy xuất Excel thường xuyên để sao lưu.</p></details>
+ <details class="glass"><summary>Nhiều người dùng chung được không?</summary><p>Nhiều người có thể đăng nhập bằng tài khoản riêng trên cùng một máy. Dùng chung nhiều máy cần thêm máy chủ và cơ sở dữ liệu.</p></details>
+ <details class="glass"><summary>File Excel gồm những gì?</summary><p>Đúng danh sách đang lọc: loại xe, biển số, đầu biển, 3 số đầu, 2 số cuối, ngày vào, ngày rút, ghi chú và lý do rút.</p></details>
+</section>
+</main>
+<footer>Kho Hồ Sơ Xe</footer>
+
+<dialog id="dlg">
+ <form method="dialog" class="form" id="fTake">
+  <h3 class="full" id="dTitle"></h3>
+  <label class="full">Ngày rút ra<input type="date" id="dDate" required></label>
+  <label class="full">Lý do / người rút<input id="dNote"></label>
+  <button class="btn p" value="ok">Rút hồ sơ</button>
+  <button class="btn" value="no" formnovalidate>Hủy</button>
+ </form>
+</dialog>
+<dialog id="dAcc">
+ <form class="form" id="fAcc">
+  <h3 class="full">Cấp tài khoản</h3>
+  <label class="full">Tên đăng nhập<input name="u" required autocomplete="off"></label>
+  <label class="full">Mật khẩu (ít nhất 6 ký tự)<input name="p" type="password" required minlength="6" autocomplete="new-password"></label>
+  <button class="btn p">Cấp tài khoản</button>
+  <button type="button" class="btn" id="bClose">Đóng</button>
+  <p class="full err" id="aMsg" role="status"></p>
+  <div class="full" id="aList"></div>
+ </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const KEY='khoHoSoXe';
+let data=[];
+try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const vn=d=>d?d.split('-').reverse().join('/'):'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bien=r=>r.dau+'-'+(r.so.length===5?r.so.slice(0,3)+'.'+r.so.slice(3):r.so);
+const norm=s=>s.toUpperCase().replace(/[^0-9A-ZĐ]/g,'');
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3000)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast('Không lưu được. Hãy xuất Excel trước khi đóng trang.')}render()}
+
+function table(list){
+ if(!list.length)return '<p>Không có hồ sơ phù hợp. Thêm hồ sơ mới hoặc đổi từ khóa.</p>';
+ return '<table><tr><th>Biển số</th><th>Loại</th><th>Đầu biển</th><th>3 số đầu</th><th>2 số cuối</th><th>Vào kho</th><th>Rút ra</th><th>Ghi chú</th><th></th></tr>'+list.map(r=>
+ `<tr><td><span class="tag">${esc(bien(r))}</span></td><td>${r.loai}</td><td>${esc(r.dau)}</td><td>${r.so.slice(0,3)}</td><td>${r.so.slice(-2)}</td><td>${vn(r.vao)}</td><td class="${r.ra?'out':'in'}">${r.ra?vn(r.ra):'Trong kho'}</td><td>${esc(r.note)}${r.lydo?' (Rút: '+esc(r.lydo)+')':''}</td><td>${r.ra?'':`<button class="btn s" data-take="${r.id}">Rút</button> `}<button class="btn s" data-del="${r.id}">Xóa</button></td></tr>`).join('')+'</table>';
+}
+const keys={loai:r=>r.loai,tt:r=>r.ra?'Đã rút':'Trong kho',dau:r=>r.dau,s3:r=>r.so.slice(0,3),s2:r=>r.so.slice(-2),vao:r=>r.vao,ra:r=>r.ra||'-',note:r=>r.note.trim()||'-'};
+const pick={};
+const show=(k,v)=>v==='-'?(k==='ra'?'Chưa rút':'Không có ghi chú'):(k==='vao'||k==='ra')?vn(v):v;
+function match(r){
+ const q=$('#q').value.trim().toLowerCase();
+ if(!q)return true;
+ if(q.includes('/'))return (vn(r.vao)+' '+vn(r.ra)).includes(q);
+ const n=norm(q);
+ return (n&&norm(bien(r)).includes(n))||(r.note+' '+r.lydo+' '+r.loai).toLowerCase().includes(q);
+}
+const filtered=skip=>data.filter(r=>match(r)&&Object.keys(keys).every(k=>k===skip||!pick[k]||keys[k](r)===pick[k]));
+function options(k){
+ const c={};filtered(k).forEach(r=>{const v=keys[k](r);c[v]=(c[v]||0)+1});
+ if(pick[k]&&!c[pick[k]])c[pick[k]]=0;
+ const el=$('#x_'+k);
+ el.innerHTML='<option value="">Tất cả</option>'+Object.keys(c).sort().map(v=>`<option value="${esc(v)}">${esc(show(k,v))} (${c[v]})</option>`).join('');
+ el.value=pick[k]||'';
+}
+function render(){
+ const out=data.filter(r=>r.ra).length;
+ $('#sIn').textContent=data.length-out;$('#sOut').textContent=out;$('#sAll').textContent=data.length;
+ const q=norm($('#qTake').value);
+ $('#tTake').innerHTML=table(data.filter(r=>!r.ra&&norm(bien(r)).includes(q)));
+ const l=filtered();$('#tFind').innerHTML=table(l);$('#count').textContent='Tìm thấy '+l.length+' hồ sơ';
+ Object.keys(keys).forEach(options);
+}
+function tab(id){
+ $$('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===id));
+ $$('.panel').forEach(p=>p.classList.toggle('on',p.id===id));
+}
+
+$('#fAdd').onsubmit=e=>{
+ e.preventDefault();
+ const f=Object.fromEntries(new FormData(e.target));
+ f.dau=norm(f.dau);f.so=f.so.replace('.','');
+ if(data.some(r=>!r.ra&&r.loai===f.loai&&r.dau===f.dau&&r.so===f.so))return toast('Biển này đang có trong kho.');
+ data.unshift({...f,id:Date.now().toString(36),ra:'',lydo:''});
+ e.target.reset();e.target.vao.value=today();save();toast('Đã thêm vào kho: '+bien(f));
+};
+let takeId;
+document.addEventListener('click',e=>{
+ const d=e.target.closest('[data-tab],[data-go],[data-take],[data-del]');if(!d)return;
+ const s=d.dataset;
+ if(s.tab||s.go)tab(s.tab||s.go);
+  if(s.take){
+  takeId=s.take;const r=data.find(x=>x.id===takeId);
+  $('#dTitle').textContent='Rút hồ sơ '+bien(r);$('#dDate').min=r.vao;$('#dDate').value=today()<r.vao?r.vao:today();$('#dNote').value='';
+  $('#dlg').returnValue='';$('#dlg').showModal();
+ }
+ if(s.del){
+  if(d.dataset.sure){data=data.filter(x=>x.id!==s.del);save();toast('Đã xóa hồ sơ')}
+  else{d.dataset.sure=1;d.textContent='Bấm lần nữa để xóa'}
+ }
+});
+$('#dlg').onclose=()=>{
+ if($('#dlg').returnValue!=='ok')return;
+ const r=data.find(x=>x.id===takeId);r.ra=$('#dDate').value;r.lydo=$('#dNote').value;save();toast('Đã rút hồ sơ '+bien(r));
+};
+$('#qTake').oninput=render;
+$('#q').oninput=render;
+$('#picks').onchange=e=>{pick[e.target.dataset.k]=e.target.value;render()};
+$('#clear').onclick=()=>{$('#q').value='';Object.keys(pick).forEach(k=>pick[k]='');render()};
+$('#excel').onclick=()=>{
+ const l=filtered();
+ if(!l.length)return toast('Không có hồ sơ để xuất.');
+ if(!window.XLSX)return toast('Cần có mạng để tải thư viện Excel. Hãy kết nối rồi mở lại trang.');
+ const ws=XLSX.utils.json_to_sheet(l.map((r,i)=>({'STT':i+1,'Loại xe':r.loai,'Biển số':bien(r),'Đầu biển':r.dau,'3 số đầu':r.so.slice(0,3),'2 số cuối':r.so.slice(-2),'Ngày vào kho':vn(r.vao),'Ngày rút ra':vn(r.ra),'Ghi chú':r.note,'Lý do rút':r.lydo})));
+ ws['!cols']=[5,9,14,10,9,10,14,13,30,25].map(w=>({wch:w}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Hồ sơ xe');
+ XLSX.writeFile(wb,'ho-so-xe-'+today()+'.xlsx');
+};
+$('#fAdd').vao.value=today();
+render();
+
+const UKEY='khoTaiKhoan';
+let users=[],me=null;
+try{users=JSON.parse(localStorage.getItem(UKEY))||[]}catch(e){}
+users=users.filter(u=>u.name!=='hiep_habang');
+users.unshift({name:'hiep_habang',h:'3a4e13ae4a8a860d76c016bb89f74ffb8e4104abec86e22a979707c97d1b6573',admin:true});
+const saveUsers=()=>{try{localStorage.setItem(UKEY,JSON.stringify(users))}catch(e){toast('Không lưu được tài khoản.')}};
+async function hash(u,p){
+ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u+':'+p));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function enter(u){
+ me=u;document.body.classList.toggle('ok',!!u);
+ $('#bAcc').hidden=!u||!u.admin;
+ try{u?sessionStorage.setItem('khoUser',u.name):sessionStorage.removeItem('khoUser')}catch(e){}
+ const first=!users.length;
+ $('#gTitle').textContent=first?'Tạo tài khoản quản trị':'Đăng nhập';
+ $('#gHint').textContent=first?'Lần đầu sử dụng. Hãy ghi nhớ mật khẩu này.':'Chỉ tài khoản được quản trị cấp mới vào được.';
+ $('#gBtn').textContent=first?'Tạo tài khoản':'Đăng nhập';
+}
+$('#fLogin').onsubmit=async e=>{
+ e.preventDefault();
+ const f=e.target,name=f.u.value.trim().toLowerCase(),h=await hash(name,f.p.value);
+ let u=users.find(x=>x.name===name&&x.h===h);
+ if(!users.length){u={name,h,admin:true};users.push(u);saveUsers()}
+ if(!u){$('#gErr').textContent='Sai tên đăng nhập hoặc mật khẩu.';return}
+ $('#gErr').textContent='';f.reset();enter(u);
+};
+function listUsers(){
+ $('#aList').innerHTML=users.map(u=>`<p>${esc(u.name)} ${u.admin?'(quản trị)':`<button type="button" class="btn s" data-u="${esc(u.name)}">Thu hồi</button>`}</p>`).join('');
+}
+$('#bAcc').onclick=()=>{$('#aMsg').textContent='';listUsers();$('#dAcc').showModal()};
+$('#bClose').onclick=()=>$('#dAcc').close();
+$('#bOut').onclick=()=>enter(null);
+$('#fAcc').onsubmit=async e=>{
+ e.preventDefault();
+ if(!me||!me.admin)return;
+ const f=e.target,name=f.u.value.trim().toLowerCase();
+ const h=await hash(name,f.p.value);
+ if(!name||users.some(x=>x.name===name)){$('#aMsg').textContent='Tên này trống hoặc đã có.';return}
+ users.push({name,h,admin:false});saveUsers();f.reset();listUsers();$('#aMsg').textContent='Đã cấp tài khoản '+name;
+};
+$('#aList').onclick=e=>{
+ const n=e.target.dataset.u;if(!n)return;
+ users=users.filter(x=>x.name!==n);saveUsers();listUsers();$('#aMsg').textContent='Đã thu hồi '+n;
+};
+let last=null;try{last=sessionStorage.getItem('khoUser')}catch(e){}
+enter(users.find(u=>u.name===last)||null);
+</script>
+<script>
+document.addEventListener('pointermove',e=>{
+ const g=e.target.closest('.glass');if(!g)return;
+ const r=g.getBoundingClientRect();
+ g.style.setProperty('--x',e.clientX-r.left+'px');g.style.setProperty('--y',e.clientY-r.top+'px');
+});
+</script>
+</body>
+</html>
