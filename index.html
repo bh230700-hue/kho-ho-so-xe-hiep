@@ -90,6 +90,8 @@ details{transition:border-color .2s}details[open]{border-color:var(--sky)}
 footer{border-top:1px solid var(--line);margin-top:30px}
 #gate form{padding:32px;box-shadow:0 30px 80px #0009}#gate h2{text-align:center;margin:0}#gate h2:before{content:"🔐";display:block;font-size:2.6rem}
 @media(max-width:760px){.hero{min-height:0}nav .wrap{gap:12px;padding-block:8px;font-size:.9rem}nav b{width:100%}}
+section{scroll-margin-top:80px}.form{align-items:end}#add details summary{margin:18px 0 12px;cursor:pointer;font-weight:700}
+@media(max-width:700px){nav a[href="#loiich"],nav a[href="#tinhnang"],nav a[href="#faq"]{display:none}nav .btn.s{padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -442,6 +444,7 @@ $('#bKho').onclick=async()=>{
  veKho();$('#tKho').value='';luuTam();taiLai();toast('Đã tạo kho: '+ten);
 };
 $('#fMany').vao.value=today();
+$('#tKho').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#bKho').click()}};
 $('#fMany').onsubmit=e=>{
  e.preventDefault();
  const f=e.target,tep=$('#sKho').value,msg=$('#mMsg');
