@@ -148,11 +148,11 @@ footer{border-top:1px solid var(--line);margin-top:30px}
  <div class="glass panel on" id="add">
   <form class="form" id="fAdd">
    <label>Loại xe<select name="loai"><option>Ô tô</option><option>Xe máy</option></select></label>
-   <label class="full">Biển số (mỗi dòng một xe)<textarea name="ds" rows="6" required placeholder="19A-123.45&#10;19C 67890&#10;19B1-23456"></textarea></label>
+   <label>Đầu biển<input name="dau" placeholder="19A hoặc 19B1" required maxlength="4" pattern="\d{2}[A-Za-zĐđ]{1,2}\d?"></label>
+   <label>Dãy số (4–5 số)<input name="so" placeholder="12345" required inputmode="numeric" pattern="\d{4,5}|\d{3}\.\d{2}" maxlength="6"></label>
    <label>Ngày thêm vào kho<input type="date" name="vao" required></label>
    <label class="full">Ghi chú<textarea name="note" rows="2"></textarea></label>
    <button class="btn p">Thêm vào kho</button>
-   <p class="full err" id="addMsg" role="status"></p>
   </form>
  </div>
 
@@ -373,17 +373,9 @@ function tab(id){
 $('#fAdd').onsubmit=async e=>{
  e.preventDefault();
  const form=e.target,f=Object.fromEntries(new FormData(form));
- const loi=[];let n=0;
- for(const dong of f.ds.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean)){
-  const m=dong.toUpperCase().match(/^(\d{2}[A-ZĐ]{1,2}\d?)[\s\-]+(\d{3}\.?\d{2}|\d{4})$/);
-  if(!m){loi.push([dong,'sai dạng, viết như 19A-12345']);continue}
-  const xe={loai:f.loai,dau:m[1],so:m[2].replace('.',''),vao:f.vao,note:f.note,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),ra:'',lydo:''};
-  if(await api('add',{xe}))n++;else loi.push([dong,api.loi]);
- }
- form.ds.value=loi.map(x=>x[0]).join('\n');
- if(!loi.length)form.note.value='';
- $('#addMsg').textContent=loi.map(x=>x[0]+': '+x[1]).join(' | ');
- toast('Đã thêm '+n+' hồ sơ'+(loi.length?', còn '+loi.length+' dòng cần sửa':''));
+ f.dau=norm(f.dau);f.so=f.so.replace('.','');
+ const xe={...f,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ra:'',lydo:''};
+ if(await api('add',{xe})){form.reset();form.vao.value=today();toast('Đã thêm vào kho: '+bien(f))}
 };
 let takeId;
 document.addEventListener('click',e=>{
